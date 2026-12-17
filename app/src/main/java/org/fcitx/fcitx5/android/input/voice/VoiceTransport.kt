@@ -251,7 +251,7 @@ abstract class VoiceSession(
 
     protected abstract fun closeTransport()
 
-    fun close() {
+    open fun close() {
         closed = true
         stop.set(true)
         closeTransport()

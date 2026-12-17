@@ -265,20 +265,21 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
                 stopCapture()
                 runCatching { newSession.close() }
                 mainHandler.post {
-                    if (gen != generation) return@post
-                    val hadError = error
-                    state = State.Idle
-                    session = null
-                    overlay.hide()
-                    when {
-                        hadError != null -> toast(
-                            service.getString(
-                                R.string.voice_input_failed,
-                                hadError.message ?: "error"
+                    if (gen == generation) {
+                        val hadError = error
+                        state = State.Idle
+                        session = null
+                        overlay.hide()
+                        when {
+                            hadError != null -> toast(
+                                service.getString(
+                                    R.string.voice_input_failed,
+                                    hadError.message ?: "error"
+                                )
                             )
-                        )
-                        resultText.isNotEmpty() -> service.commitText(resultText)
-                        else -> toast(R.string.voice_input_no_result)
+                            resultText.isNotEmpty() -> service.commitText(resultText)
+                            else -> toast(R.string.voice_input_no_result)
+                        }
                     }
                 }
             }
