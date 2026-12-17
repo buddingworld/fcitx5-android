@@ -167,7 +167,7 @@ class IflySession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
             return
         }
         val text = pgsText(obj)
-        if (text != null && text != this.text) setText(text)
+        if (text != null && text != this.text) updateTranscript(text)
         val status = ((obj["data"] as? JsonObject)?.get("status") as? JsonPrimitive)?.intOrNull
         if (status == 2) done.countDown()
     }

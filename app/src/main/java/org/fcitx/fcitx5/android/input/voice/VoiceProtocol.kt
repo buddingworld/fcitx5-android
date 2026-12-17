@@ -317,7 +317,7 @@ object PointOps {
         if (q == null) return p
         val (x1, y1) = p
         val (x2, y2) = q
-        if (x1 == x2 && (y1 + y2).mod(P) == BigInteger.ZERO) return null
+        if (x1 == x2 && y1.add(y2).mod(P) == BigInteger.ZERO) return null
         val slope = if (p == q) {
             val num = (x1.multiply(x1).multiply(BigInteger.valueOf(3)).add(A)).mod(P)
             val den = y1.multiply(BigInteger.valueOf(2)).mod(P)

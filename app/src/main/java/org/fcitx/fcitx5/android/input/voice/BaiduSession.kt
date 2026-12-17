@@ -266,7 +266,7 @@ class BaiduSession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
         val words = result?.get("word") as? JsonArray
         val first = words?.firstOrNull() as? JsonPrimitive
         if (first != null && first.isString && first.content.isNotEmpty() && first.content != text) {
-            setText(first.content)
+            updateTranscript(first.content)
         }
         val errNo = (obj["err_no"] as? JsonPrimitive)?.intOrNull ?: 0
         if (errNo != 0 && text.isEmpty()) {

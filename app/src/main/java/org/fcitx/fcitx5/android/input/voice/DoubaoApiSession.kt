@@ -378,7 +378,7 @@ class DoubaoApiSession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
             if (resp.result.isNotEmpty()) {
                 val text = updateText(resp.result)
                 if (text != null && text != this.text) {
-                    setText(text)
+                    updateTranscript(text)
                 }
             }
             if (resp.event.endsWith("Failed")) {

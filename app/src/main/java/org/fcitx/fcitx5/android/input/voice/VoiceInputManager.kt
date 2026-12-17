@@ -362,14 +362,13 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
     }
 
     private fun stopCapture() {
-        val record: AudioRecord?
-        val thread: Thread?
-        synchronized(captureLock) {
+        val (record, thread) = synchronized(captureLock) {
             captureRunning = false
-            record = audioRecord
-            thread = captureThread
+            val r = audioRecord
+            val t = captureThread
             audioRecord = null
             captureThread = null
+            Pair(r, t)
         }
         runCatching { record?.stop() }
         thread?.let {

@@ -302,7 +302,7 @@ class WetypeSession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
         val packet = voicePacket(opusPayload, seq, isEnd)
         val (text, polishedText) = client!!.voice(packet)
         if (text.isNotEmpty()) {
-            setText(text)
+            updateTranscript(text)
         }
         if (polishedText.isNotEmpty()) {
             polished = polishedText

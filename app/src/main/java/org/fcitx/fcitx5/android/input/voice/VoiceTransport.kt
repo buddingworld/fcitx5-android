@@ -257,7 +257,7 @@ abstract class VoiceSession(
         closeTransport()
     }
 
-    protected fun setText(newText: String) {
+    protected fun updateTranscript(newText: String) {
         if (newText == text) return
         text = newText
         val now = System.nanoTime() / 1_000_000L

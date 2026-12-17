@@ -232,7 +232,7 @@ class QwenSession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
                 val text = (content?.get("text") as? JsonPrimitive)
                     ?.takeIf { it.isString }?.content
                 if (!text.isNullOrBlank()) {
-                    setText(text)
+                    updateTranscript(text)
                 }
                 for (v in value.values) walk(v)
             }
