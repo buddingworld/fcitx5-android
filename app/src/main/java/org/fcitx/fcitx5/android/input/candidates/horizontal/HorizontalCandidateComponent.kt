@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -73,6 +74,7 @@ class HorizontalCandidateComponent :
     private var candidateGeneration = 0
     private var hasMoreCandidates = false
     private var isLoadingMore = false
+    private var loadMoreScheduled = false
     private var loadMoreJob: Job? = null
 
     // Since expanded candidate window is created once the expand button was clicked,
@@ -215,9 +217,18 @@ class HorizontalCandidateComponent :
                 if (lastVisible == RecyclerView.NO_POSITION ||
                     lastVisible >= adapter.itemCount - 1 - LOAD_MORE_THRESHOLD
                 ) {
-                    maybeLoadMore()
+                    scheduleLoadMore()
                 }
             }
+        }
+    }
+
+    private fun scheduleLoadMore() {
+        if (loadMoreScheduled || isLoadingMore || !hasMoreCandidates) return
+        loadMoreScheduled = true
+        view.post {
+            loadMoreScheduled = false
+            maybeLoadMore()
         }
     }
 
@@ -232,7 +243,7 @@ class HorizontalCandidateComponent :
         }
         isLoadingMore = true
         val generation = candidateGeneration
-        loadMoreJob = service.lifecycleScope.launch {
+        loadMoreJob = service.lifecycleScope.launch(Dispatchers.Main) {
             val more = try {
                 fcitx.runOnReady { getCandidates(offset, LOAD_MORE_BATCH_SIZE) }
             } catch (e: CancellationException) {
@@ -242,17 +253,32 @@ class HorizontalCandidateComponent :
                 emptyArray<CandidateWord>()
             }
             if (generation != candidateGeneration) return@launch
-            isLoadingMore = false
             if (more.isEmpty()) {
+                isLoadingMore = false
                 hasMoreCandidates = false
                 return@launch
             }
-            adapter.appendCandidates(more)
-            if (more.size < LOAD_MORE_BATCH_SIZE ||
-                (total >= 0 && adapter.candidates.size >= total)
-            ) {
-                hasMoreCandidates = false
-            }
+            appendLoadedCandidates(more, total, generation)
+        }
+    }
+
+    private fun appendLoadedCandidates(
+        more: Array<CandidateWord>,
+        total: Int,
+        generation: Int
+    ) {
+        if (generation != candidateGeneration) return
+        // RecyclerView throws if its adapter is mutated during layout or scroll
+        if (view.isComputingLayout) {
+            view.post { appendLoadedCandidates(more, total, generation) }
+            return
+        }
+        isLoadingMore = false
+        adapter.appendCandidates(more)
+        if (more.size < LOAD_MORE_BATCH_SIZE ||
+            (total >= 0 && adapter.candidates.size >= total)
+        ) {
+            hasMoreCandidates = false
         }
     }
 
@@ -292,7 +318,7 @@ class HorizontalCandidateComponent :
                     if (lastVisible != RecyclerView.NO_POSITION &&
                         lastVisible >= itemCount - 1 - LOAD_MORE_THRESHOLD
                     ) {
-                        maybeLoadMore()
+                        scheduleLoadMore()
                     }
                 }
             })
