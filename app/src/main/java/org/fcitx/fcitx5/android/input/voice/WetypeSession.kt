@@ -86,8 +86,8 @@ private class WeChatClient {
     }
 
     private fun exchangeKey(needUin: Boolean) {
-        val (secret, public) = PointOps.keypair()
-        var req = Pbuf().s(1, public).s(2, public)
+        val (secret, publicKey) = PointOps.keypair()
+        var req = Pbuf().s(1, publicKey).s(2, publicKey)
         if (needUin) req.v(3, 1)
         req = req.s(4, device)
         if (!needUin) req = req.v(5, uin.toLongOrNull() ?: 0L)
