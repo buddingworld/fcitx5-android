@@ -112,6 +112,7 @@ dependencies {
     implementation(libs.arrow.functions)
     implementation(libs.imagecropper)
     implementation(libs.flexbox)
+    implementation(libs.okhttp)
     implementation(libs.dependency)
     implementation(libs.timber)
     implementation(libs.splitties.bitflags)

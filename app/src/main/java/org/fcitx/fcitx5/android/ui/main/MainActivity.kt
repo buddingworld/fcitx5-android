@@ -75,11 +75,30 @@ class MainActivity : AppCompatActivity() {
         }
         processIntent(intent)
         checkNotificationPermission()
+        handleMicrophonePermissionRequest(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         processIntent(intent)
+        handleMicrophonePermissionRequest(intent)
+    }
+
+    private fun handleMicrophonePermissionRequest(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_REQUEST_MICROPHONE, false) != true) return
+        intent.removeExtra(EXTRA_REQUEST_MICROPHONE)
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        AlertDialog.Builder(this)
+            .setIconAttribute(android.R.attr.alertDialogIcon)
+            .setTitle(R.string.voice_input_mic_permission_title)
+            .setMessage(R.string.voice_input_mic_permission_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.grant_permission) { _, _ ->
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+            }
+            .show()
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -164,6 +183,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_SETTINGS_ROUTE = "${BuildConfig.APPLICATION_ID}.EXTRA_SETTINGS_ROUTE"
+        const val EXTRA_REQUEST_MICROPHONE = "${BuildConfig.APPLICATION_ID}.EXTRA_REQUEST_MICROPHONE"
     }
 
 }

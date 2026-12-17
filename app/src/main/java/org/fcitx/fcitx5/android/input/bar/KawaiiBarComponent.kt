@@ -64,6 +64,7 @@ import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
 import org.fcitx.fcitx5.android.input.popup.PopupComponent
 import org.fcitx.fcitx5.android.input.status.StatusAreaWindow
+import org.fcitx.fcitx5.android.input.voice.VoiceProvider
 import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.AppUtil
@@ -255,8 +256,13 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     private var voiceInputSubtype: Pair<String, InputMethodSubtype>? = null
+    private var cloudVoiceProvider: VoiceProvider? = null
 
     private val switchToVoiceInputCallback = View.OnClickListener {
+        if (cloudVoiceProvider != null) {
+            service.voiceInputManager.toggleHandsFree()
+            return@OnClickListener
+        }
         val (id, subtype) = voiceInputSubtype ?: return@OnClickListener
         InputMethodUtil.switchInputMethod(service, id, subtype)
     }
@@ -441,9 +447,15 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             idleUi.inlineSuggestionsBar.clear()
         }
-        voiceInputSubtype = InputMethodUtil.findVoiceSubtype(preferredVoiceInput)
+        cloudVoiceProvider = VoiceProvider.fromPrefId(preferredVoiceInput)
+        voiceInputSubtype = if (cloudVoiceProvider == null) {
+            InputMethodUtil.findVoiceSubtype(preferredVoiceInput)
+        } else {
+            null
+        }
         val shouldShowVoiceInput =
-            showVoiceInputButton && voiceInputSubtype != null && !capFlags.has(CapabilityFlag.Password)
+            showVoiceInputButton && (cloudVoiceProvider != null || voiceInputSubtype != null) &&
+                    !capFlags.has(CapabilityFlag.Password)
         idleUi.setHideKeyboardIsVoiceInput(
             shouldShowVoiceInput,
             if (shouldShowVoiceInput) switchToVoiceInputCallback else hideKeyboardCallback

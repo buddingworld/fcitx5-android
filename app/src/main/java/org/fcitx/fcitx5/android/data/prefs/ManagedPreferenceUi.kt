@@ -10,6 +10,7 @@ import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.input.voice.VoiceProvider
 import org.fcitx.fcitx5.android.ui.main.modified.MySwitchPreference
 import org.fcitx.fcitx5.android.ui.main.settings.DialogSeekBarPreference
 import org.fcitx.fcitx5.android.ui.main.settings.EditTextIntPreference
@@ -86,9 +87,15 @@ abstract class ManagedPreferenceUi<T : Preference>(
             setTitle(this@VoiceInputList.title)
             setDialogTitle(this@VoiceInputList.title)
             val voiceInputMethods = InputMethodUtil.listVoiceInputMethods()
-            entryValues = arrayOf("", *voiceInputMethods.map { it.first.id }.toTypedArray())
+            val cloudProviders = VoiceProvider.all
+            entryValues = arrayOf(
+                "",
+                *cloudProviders.map { it.prefId }.toTypedArray(),
+                *voiceInputMethods.map { it.first.id }.toTypedArray()
+            )
             entries = arrayOf(
                 context.getString(R.string.system_default),
+                *cloudProviders.map { context.getString(it.labelRes) }.toTypedArray(),
                 *voiceInputMethods.map { it.first.loadLabel(context.packageManager) }.toTypedArray()
             )
             // shows "(Not Available)" if selected id is not present

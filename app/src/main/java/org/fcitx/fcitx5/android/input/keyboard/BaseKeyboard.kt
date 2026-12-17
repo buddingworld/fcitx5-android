@@ -56,6 +56,7 @@ abstract class BaseKeyboard(
     private val swipeSymbolDirection by prefs.keyboard.swipeSymbolDirection
 
     private val spaceSwipeMoveCursor = prefs.keyboard.spaceSwipeMoveCursor
+    private val spaceKeyLongPressBehavior by prefs.keyboard.spaceKeyLongPressBehavior
     private val spaceKeys = mutableListOf<KeyView>()
     private val spaceSwipeChangeListener = ManagedPreference.OnChangeListener<Boolean> { _, v ->
         spaceKeys.forEach {
@@ -171,6 +172,12 @@ abstract class BaseKeyboard(
                                 }
                                 true
                             }
+                        }
+                        GestureType.Up -> {
+                            if (spaceKeyLongPressBehavior == SpaceLongPressBehavior.VoiceInputHold) {
+                                onAction(KeyAction.VoiceInputReleaseAction)
+                            }
+                            false
                         }
                         else -> false
                     }

@@ -32,6 +32,7 @@ import org.fcitx.fcitx5.android.input.keyboard.KeyAction.ShowInputMethodPickerAc
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SpaceLongPressAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.SymAction
 import org.fcitx.fcitx5.android.input.keyboard.KeyAction.UnicodeAction
+import org.fcitx.fcitx5.android.input.keyboard.KeyAction.VoiceInputReleaseAction
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.switchToNextIME
@@ -89,6 +90,9 @@ class CommonKeyActionListener :
 
     val listener by lazy {
         KeyActionListener { action, _ ->
+            if (service.voiceInputManager.handleKeyWhileRecording(action)) {
+                return@KeyActionListener
+            }
             when (action) {
                 is FcitxKeyAction -> service.postFcitxJob {
                     sendKey(action.act, action.states.states, action.code)
@@ -180,6 +184,17 @@ class CommonKeyActionListener :
                             toggleIme()
                         }
                         SpaceLongPressBehavior.ShowPicker -> showInputMethodPicker()
+                        SpaceLongPressBehavior.VoiceInputHold -> {
+                            service.voiceInputManager.startHold()
+                        }
+                        SpaceLongPressBehavior.VoiceInputHandsFree -> {
+                            service.voiceInputManager.toggleHandsFree()
+                        }
+                    }
+                }
+                is VoiceInputReleaseAction -> {
+                    if (spaceKeyLongPressBehavior == SpaceLongPressBehavior.VoiceInputHold) {
+                        service.voiceInputManager.finishHold()
                     }
                 }
                 else -> {}
