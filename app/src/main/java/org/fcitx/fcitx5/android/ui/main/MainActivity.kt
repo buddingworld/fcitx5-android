@@ -85,8 +85,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleMicrophonePermissionRequest(intent: Intent?) {
-        if (intent?.getBooleanExtra(EXTRA_REQUEST_MICROPHONE, false) != true) return
-        intent.removeExtra(EXTRA_REQUEST_MICROPHONE)
+        val requestIntent = intent ?: return
+        if (!requestIntent.getBooleanExtra(EXTRA_REQUEST_MICROPHONE, false)) return
+        requestIntent.removeExtra(EXTRA_REQUEST_MICROPHONE)
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         ) return
