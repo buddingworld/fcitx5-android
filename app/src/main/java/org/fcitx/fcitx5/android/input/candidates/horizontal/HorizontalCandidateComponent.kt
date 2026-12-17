@@ -9,12 +9,9 @@ import android.content.res.Configuration
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
 import android.view.View
-import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.flexbox.FlexDirection
-import com.google.android.flexbox.FlexWrap
-import com.google.android.flexbox.FlexboxLayoutManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -51,7 +48,7 @@ class HorizontalCandidateComponent :
 
     companion object {
         private const val LOAD_MORE_BATCH_SIZE = 48
-        private const val LOAD_MORE_THRESHOLD = 4
+        private const val LOAD_MORE_THRESHOLD = 8
     }
 
     private val context by manager.context()
@@ -72,7 +69,6 @@ class HorizontalCandidateComponent :
     }
 
     private var layoutMinWidth = 0
-    private var layoutFlexGrow = 1f
 
     private var candidateGeneration = 0
     private var hasMoreCandidates = false
@@ -100,11 +96,6 @@ class HorizontalCandidateComponent :
         object : HorizontalCandidateViewAdapter(theme) {
             override fun onBindViewHolder(holder: CandidateViewHolder, position: Int) {
                 super.onBindViewHolder(holder, position)
-                holder.itemView.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
-                    minWidth = layoutMinWidth
-                    flexGrow = layoutFlexGrow
-                    flexShrink = 0f
-                }
                 holder.itemView.setOnClickListener {
                     fcitx.launchOnReady { it.select(holder.idx) }
                 }
@@ -122,22 +113,111 @@ class HorizontalCandidateComponent :
         }
     }
 
-    val layoutManager: FlexboxLayoutManager by lazy {
-        object : FlexboxLayoutManager(context, FlexDirection.ROW, FlexWrap.NOWRAP) {
+    val layoutManager: LinearLayoutManager by lazy {
+        object : LinearLayoutManager(context, RecyclerView.HORIZONTAL, false) {
+            private var fillExtraWidth = 0
+            private var lastLayoutWidth = -1
+
             override fun canScrollVertically() = false
             override fun canScrollHorizontally() = true
+
+            override fun onLayoutChildren(
+                recycler: RecyclerView.Recycler,
+                state: RecyclerView.State
+            ) {
+                if (width != lastLayoutWidth) {
+                    lastLayoutWidth = width
+                    fillExtraWidth = 0
+                }
+                super.onLayoutChildren(recycler, state)
+            }
+
+            override fun measureChildWithMargins(child: View, widthUsed: Int, heightUsed: Int) {
+                val lp = child.layoutParams as RecyclerView.LayoutParams
+                val heightSpec = RecyclerView.LayoutManager.getChildMeasureSpec(
+                    height,
+                    heightMode,
+                    paddingTop + paddingBottom + lp.topMargin + lp.bottomMargin + heightUsed,
+                    lp.height,
+                    canScrollVertically()
+                )
+                // measure the natural width first
+                child.measure(
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    heightSpec
+                )
+                val naturalWidth = child.measuredWidth
+                val targetWidth = when (fillStyle) {
+                    NeverFillWidth -> naturalWidth
+                    AutoFillWidth -> max(naturalWidth, layoutMinWidth)
+                    AlwaysFillWidth -> naturalWidth + fillExtraWidth
+                }
+                if (targetWidth != naturalWidth) {
+                    child.measure(
+                        View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(child.measuredHeight, View.MeasureSpec.EXACTLY)
+                    )
+                }
+            }
+
+            override fun onItemsChanged(recyclerView: RecyclerView) {
+                super.onItemsChanged(recyclerView)
+                fillExtraWidth = 0
+            }
+
+            override fun onItemsAdded(recyclerView: RecyclerView, positionStart: Int, itemCount: Int) {
+                super.onItemsAdded(recyclerView, positionStart, itemCount)
+                fillExtraWidth = 0
+            }
+
+            override fun onItemsRemoved(
+                recyclerView: RecyclerView,
+                positionStart: Int,
+                itemCount: Int
+            ) {
+                super.onItemsRemoved(recyclerView, positionStart, itemCount)
+                fillExtraWidth = 0
+            }
+
+            private fun updateFillWidth() {
+                if (fillStyle != AlwaysFillWidth) {
+                    if (fillExtraWidth != 0) {
+                        fillExtraWidth = 0
+                        requestLayout()
+                    }
+                    return
+                }
+                if (fillExtraWidth != 0 || adapter.itemCount == 0 ||
+                    childCount != adapter.itemCount
+                ) {
+                    return
+                }
+                val available = width - paddingLeft - paddingRight
+                var used = 0
+                for (i in 0 until childCount) {
+                    val child = getChildAt(i) ?: continue
+                    used += getDecoratedMeasuredWidth(child)
+                    val lp = child.layoutParams as RecyclerView.LayoutParams
+                    used += lp.leftMargin + lp.rightMargin
+                }
+                val free = available - used
+                if (free > 0) {
+                    fillExtraWidth = free / childCount
+                    if (fillExtraWidth > 0) requestLayout()
+                }
+            }
+
             override fun onLayoutCompleted(state: RecyclerView.State) {
                 super.onLayoutCompleted(state)
+                updateFillWidth()
                 refreshExpanded(childCount)
                 val lastVisible = findLastVisibleItemPosition()
                 if (lastVisible == RecyclerView.NO_POSITION ||
-                    lastVisible >= adapter.itemCount - 1
+                    lastVisible >= adapter.itemCount - 1 - LOAD_MORE_THRESHOLD
                 ) {
                     maybeLoadMore()
                 }
             }
-            // no need to override `generate{,Default}LayoutParams`, because HorizontalCandidateViewAdapter
-            // guarantees ViewHolder's layoutParams to be `FlexboxLayoutManager.LayoutParams`
         }
     }
 
@@ -229,23 +309,17 @@ class HorizontalCandidateComponent :
         hasMoreCandidates = candidates.isNotEmpty() && (total < 0 || candidates.size < total)
         val maxSpanCount = maxSpanCountPref.getValue()
         when (fillStyle) {
-            NeverFillWidth -> {
-                layoutMinWidth = 0
-                layoutFlexGrow = 0f
-            }
             AutoFillWidth -> {
                 layoutMinWidth =
                     max(0, view.width / maxSpanCount - dividerDrawable.intrinsicWidth)
-                layoutFlexGrow = if (candidates.size < maxSpanCount) 0f else 1f
             }
-            AlwaysFillWidth -> {
+            NeverFillWidth, AlwaysFillWidth -> {
                 layoutMinWidth = 0
-                layoutFlexGrow = 1f
             }
         }
         adapter.updateCandidates(candidates, total)
         view.scrollToPosition(0)
-        // not sure why empty candidates won't trigger `FlexboxLayoutManager#onLayoutCompleted()`
+        // not sure why empty candidates won't trigger `LinearLayoutManager#onLayoutCompleted()`
         if (candidates.isEmpty()) {
             refreshExpanded(0)
         }
