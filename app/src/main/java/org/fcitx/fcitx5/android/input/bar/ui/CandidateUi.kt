@@ -14,9 +14,11 @@ import splitties.views.dsl.constraintlayout.centerVertically
 import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.endOfParent
 import splitties.views.dsl.constraintlayout.lParams
+import splitties.views.dsl.constraintlayout.matchConstraints
 import splitties.views.dsl.constraintlayout.startOfParent
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.core.add
+import splitties.views.dsl.core.wrapContent
 
 class CandidateUi(override val ctx: Context, theme: Theme, private val horizontalView: View) : Ui {
 
@@ -30,7 +32,7 @@ class CandidateUi(override val ctx: Context, theme: Theme, private val horizonta
             centerVertically()
             endOfParent()
         })
-        add(horizontalView, lParams {
+        add(horizontalView, lParams(matchConstraints, wrapContent) {
             centerVertically()
             startOfParent()
             before(expandButton)

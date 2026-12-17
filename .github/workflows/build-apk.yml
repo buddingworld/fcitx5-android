@@ -1,0 +1,93 @@
+name: Build APK
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch source code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Apply fcitx5-chinese-addons patch
+        run: |
+          git -C lib/fcitx5-chinese-addons/src/main/cpp/fcitx5-chinese-addons apply \
+            "$GITHUB_WORKSPACE/.github/patches/fcitx5-chinese-addons-show-pinyin-in-comment.patch"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y extra-cmake-modules gettext
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android environment
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android NDK and CMake
+        run: |
+          sdkmanager --install "cmake;3.31.6"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Prepare signing key
+        env:
+          SIGN_KEY_BASE64: ${{ secrets.SIGN_KEY_BASE64 }}
+          SIGN_KEY_PWD: ${{ secrets.SIGN_KEY_PWD }}
+          SIGN_KEY_ALIAS: ${{ secrets.SIGN_KEY_ALIAS }}
+        run: |
+          mkdir -p .github/signing
+          key_file="$GITHUB_WORKSPACE/.github/signing/qinqinyo-release.keystore"
+          if [ -n "$SIGN_KEY_BASE64" ] && [ -n "$SIGN_KEY_PWD" ] && [ -n "$SIGN_KEY_ALIAS" ]; then
+            printf '%s' "$SIGN_KEY_BASE64" | base64 -d > "$key_file"
+            key_pwd="$SIGN_KEY_PWD"
+            key_alias="$SIGN_KEY_ALIAS"
+          else
+            key_pwd="qinqinyo-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+            key_alias="qinqinyo"
+            keytool -genkeypair -alias "$key_alias" -keyalg RSA -keysize 2048 -validity 10950 \
+              -storetype PKCS12 -keystore "$key_file" \
+              -storepass "$key_pwd" -keypass "$key_pwd" \
+              -dname "CN=qinqinyo.com, OU=Android, O=qinqinyo.com, L=Beijing, ST=Beijing, C=CN"
+          fi
+          {
+            echo "SIGN_KEY_FILE=$key_file"
+            echo "SIGN_KEY_PWD=$key_pwd"
+            echo "SIGN_KEY_ALIAS=$key_alias"
+          } >> "$GITHUB_ENV"
+
+      - name: Build Release APK
+        run: ./gradlew :app:assembleRelease
+
+      - name: Upload app
+        uses: actions/upload-artifact@v7
+        with:
+          name: fcitx5-android-release
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: fcitx5-android build ${{ github.run_number }}
+          body: |
+            Automated release build of `${{ github.sha }}`.
+          files: app/build/outputs/apk/release/*.apk
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

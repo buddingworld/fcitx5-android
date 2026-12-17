@@ -1,0 +1,82 @@
+diff --git a/im/pinyin/pinyin.h b/im/pinyin/pinyin.h
+index d96fc1c..8df7cdc 100644
+--- a/im/pinyin/pinyin.h
++++ b/im/pinyin/pinyin.h
+@@ -209,6 +209,9 @@ FCITX_CONFIGURATION(
+         !isAndroid() && !isApple() && !isEmscripten()};
+     Option<bool> showActualPinyinInPreedit{
+         this, "PinyinInPreedit", _("Show complete pinyin in preedit"), false};
++    Option<bool> showPinyinInComment{
++        this, "ShowPinyinInComment",
++        _("Show pinyin in candidate comment"), true};
+     Option<bool> predictionEnabled{this, "Prediction", _("Enable Prediction"),
+                                    isAndroid() || isIOS()};
+     OptionWithAnnotation<bool, ToolTipAnnotation> keepCurrentContext{
+diff --git a/im/pinyin/pinyincandidate.cpp b/im/pinyin/pinyincandidate.cpp
+index b1f48ed..6b3bcf7 100644
+--- a/im/pinyin/pinyincandidate.cpp
++++ b/im/pinyin/pinyincandidate.cpp
+@@ -193,7 +193,7 @@ StrokeCandidateWord::StrokeCandidateWord(PinyinEngine *engine, std::string hz,
+     : PinyinAbstractCandidateWord(selectLength, order), engine_(engine),
+       hz_(std::move(hz)) {
+     setText(Text(hz_));
+-    if (!py.empty()) {
++    if (!py.empty() && *engine_->config().showPinyinInComment) {
+         setComment(Text(std::format("({})", py)));
+     }
+ }
+@@ -340,6 +340,9 @@ std::string PinyinCandidateWord::customPhraseString() const {
+ }
+ 
+ void PinyinCandidateWord::setPinyinInComment() {
++    if (!*engine_->config().showPinyinInComment) {
++        return;
++    }
+     auto *state = inputContext_->propertyFor(&engine_->factory());
+     auto &context = state->context_;
+     if (idx_ >= context.candidatesToCursor().size()) {
+diff --git a/po/fcitx5-chinese-addons.pot b/po/fcitx5-chinese-addons.pot
+index fb31756..9f9200b 100644
+--- a/po/fcitx5-chinese-addons.pot
++++ b/po/fcitx5-chinese-addons.pot
+@@ -650,6 +650,10 @@ msgstr ""
+ msgid "Show complete pinyin in preedit"
+ msgstr ""
+ 
++#: im/pinyin/pinyin.h:213
++msgid "Show pinyin in candidate comment"
++msgstr ""
++
+ #: im/pinyin/pinyin.h:218
+ msgid "Keep the current typed text for next input prediction"
+ msgstr ""
+diff --git a/po/zh_CN.po b/po/zh_CN.po
+index 9e0c501..57ad17a 100644
+--- a/po/zh_CN.po
++++ b/po/zh_CN.po
+@@ -680,6 +680,10 @@ msgstr "预编辑模式"
+ msgid "Show complete pinyin in preedit"
+ msgstr "在预编辑中显示完整拼音"
+ 
++#: im/pinyin/pinyin.h:213
++msgid "Show pinyin in candidate comment"
++msgstr "在候选词注释中显示拼音"
++
+ #: im/pinyin/pinyin.h:218
+ msgid "Keep the current typed text for next input prediction"
+ msgstr "为下次输入预测保留当前输入的文本"
+diff --git a/po/zh_TW.po b/po/zh_TW.po
+index b5c003e..d9ea02b 100644
+--- a/po/zh_TW.po
++++ b/po/zh_TW.po
+@@ -682,6 +682,10 @@ msgstr "預編輯模式"
+ msgid "Show complete pinyin in preedit"
+ msgstr "在預編輯中顯示完整拼音"
+ 
++#: im/pinyin/pinyin.h:213
++msgid "Show pinyin in candidate comment"
++msgstr "在候選詞註釋中顯示拼音"
++
+ #: im/pinyin/pinyin.h:218
+ msgid "Keep the current typed text for next input prediction"
+ msgstr "為下次輸入預測保留目前輸入的內容"
