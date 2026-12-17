@@ -106,6 +106,7 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
 
     private var session: VoiceSession? = null
     private var generation = 0
+    private var previewActive = false
 
     private var audioRecord: AudioRecord? = null
     private var captureThread: Thread? = null
@@ -174,11 +175,21 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
      * Returns true if the action was consumed to stop/commit the recording.
      */
     fun handleKeyWhileRecording(action: KeyAction): Boolean {
-        if (state != State.Recording || mode != Mode.HandsFree) return false
+        if (state == State.Idle) return false
+        if (state == State.Recognizing) {
+            return action !is KeyAction.VoiceInputReleaseAction
+        }
+        if (mode != Mode.HandsFree) return false
         if (action is KeyAction.SpaceLongPressAction) return false
         if (action is KeyAction.VoiceInputReleaseAction) return false
         finishRecording()
         return true
+    }
+
+    private fun clearPreview() {
+        if (!previewActive) return
+        previewActive = false
+        service.setVoiceComposingText("")
     }
 
     private fun finishRecording() {
@@ -208,6 +219,7 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
         generation++
         val gen = generation
         this.mode = mode
+        previewActive = false
         state = State.Recording
         overlay.showListening()
 
@@ -216,6 +228,12 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
                 mainHandler.post {
                     if (gen == generation && state != State.Idle) {
                         overlay.updateLive(text)
+                        if (text.isNotEmpty()) {
+                            previewActive = true
+                            service.setVoiceComposingText(text)
+                        } else {
+                            clearPreview()
+                        }
                     }
                 }
             }
@@ -271,14 +289,24 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
                         session = null
                         overlay.hide()
                         when {
-                            hadError != null -> toast(
-                                service.getString(
-                                    R.string.voice_input_failed,
-                                    hadError.message ?: "error"
+                            hadError != null -> {
+                                clearPreview()
+                                toast(
+                                    service.getString(
+                                        R.string.voice_input_failed,
+                                        hadError.message ?: "error"
+                                    )
                                 )
-                            )
-                            resultText.isNotEmpty() -> service.commitText(resultText)
-                            else -> toast(R.string.voice_input_no_result)
+                            }
+                            resultText.isNotEmpty() -> {
+                                previewActive = false
+                                service.commitText(resultText)
+                                service.postFcitxJob { reset() }
+                            }
+                            else -> {
+                                clearPreview()
+                                toast(R.string.voice_input_no_result)
+                            }
                         }
                     }
                 }
@@ -297,6 +325,7 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
         session = null
         current?.cancel()
         stopCapture()
+        clearPreview()
         overlay.hide()
     }
 

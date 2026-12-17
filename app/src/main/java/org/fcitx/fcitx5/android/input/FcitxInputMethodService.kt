@@ -56,6 +56,7 @@ import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.core.ScancodeMapping
 import org.fcitx.fcitx5.android.core.SubtypeManager
+import org.fcitx.fcitx5.android.core.TextFormatFlag
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.InputFeedbacks
@@ -438,6 +439,31 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             else -> return
         }
         currentInputConnection.setSelection(target, target)
+    }
+
+    fun setVoiceComposingText(text: String) {
+        val ic = currentInputConnection ?: return
+        ic.withBatchEdit {
+            if (text.isEmpty()) {
+                composingText = FormattedText.Empty
+                if (composing.isNotEmpty()) {
+                    selection.predict(composing.start)
+                    composing.clear()
+                    setComposingText("", 1)
+                }
+            } else {
+                val formatted = FormattedText(
+                    arrayOf(text),
+                    intArrayOf(TextFormatFlag.NoFlag.flag),
+                    text.length
+                )
+                val start = if (composing.isEmpty()) selection.latest.start else composing.start
+                composing.update(start, start + text.length)
+                composingText = formatted
+                selection.predict(composing.end)
+                setComposingText(formatted.toSpannedString(highlightColor), 1)
+            }
+        }
     }
 
     fun commitText(text: String, cursor: Int = -1) {
