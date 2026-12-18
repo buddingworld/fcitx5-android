@@ -157,8 +157,6 @@ class BaiduSession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
     private var upThread: Thread? = null
     private var sender: Thread? = null
     private var opus: OpusEncoder? = null
-    @Volatile
-    private var error: Throwable? = null
     private val done = CountDownLatch(1)
     private val uploadQueue = LinkedBlockingQueue<ByteArray>()
     private val uploadEnded = AtomicBoolean(false)

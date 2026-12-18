@@ -177,6 +177,7 @@ class QwenSession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
             done.await(2000, TimeUnit.MILLISECONDS)
         } catch (exc: Throwable) {
             Timber.w(exc, "qwen send error")
+            error = exc
         } finally {
             stop.set(true)
         }
@@ -191,6 +192,7 @@ class QwenSession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
             } catch (e: Throwable) {
                 if (!stop.get() && !closed && !cancelled) {
                     Timber.w(e, "qwen read error")
+                    error = e
                 }
                 return
             }

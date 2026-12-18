@@ -204,8 +204,6 @@ class DoubaoApiSession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
     private val sentences = mutableMapOf<Int, String>()
     private var current = ""
     private var nextIndex = 0
-    @Volatile
-    private var error: Throwable? = null
     private val done = CountDownLatch(1)
     private var sent = 0
     private var t0 = 0L

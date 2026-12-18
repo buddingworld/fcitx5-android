@@ -204,6 +204,10 @@ abstract class VoiceSession(
     @Volatile
     var closed: Boolean = false
 
+    @Volatile
+    var error: Throwable? = null
+        protected set
+
     protected val releaseEvent = CountDownLatch(1)
     protected val stop = AtomicBoolean(false)
 

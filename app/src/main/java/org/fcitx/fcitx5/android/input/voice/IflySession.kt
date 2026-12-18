@@ -73,8 +73,6 @@ class IflySession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
     private var reader: Thread? = null
     private var sender: Thread? = null
     private val segs = mutableMapOf<Int, String>()
-    @Volatile
-    private var error: Throwable? = null
     private val done = CountDownLatch(1)
     private var sent = 0
     private var t0 = 0L

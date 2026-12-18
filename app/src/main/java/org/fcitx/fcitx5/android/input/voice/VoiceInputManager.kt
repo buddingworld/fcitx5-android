@@ -46,8 +46,8 @@ private class VoiceOverlay(private val service: FcitxInputMethodService) {
         visibility = View.GONE
     }
     private var attached = false
-    private var status = ""
-    private var live = ""
+    private val handler = Handler(Looper.getMainLooper())
+    private val hideRunnable = Runnable { hide() }
 
     private fun ensureAttached() {
         if (attached) return
@@ -55,36 +55,18 @@ private class VoiceOverlay(private val service: FcitxInputMethodService) {
         service.attachVoiceOverlay(textView)
     }
 
-    private fun render() {
-        textView.text = if (live.isNotEmpty()) "$status\n$live" else status
-    }
-
-    fun showListening() {
+    fun showError(message: String) {
         ensureAttached()
-        status = service.getString(R.string.voice_input_listening)
-        live = ""
-        render()
+        handler.removeCallbacks(hideRunnable)
+        textView.text = message
         textView.visibility = View.VISIBLE
-    }
-
-    fun showRecognizing() {
-        ensureAttached()
-        status = service.getString(R.string.voice_input_recognizing)
-        render()
-        textView.visibility = View.VISIBLE
-    }
-
-    fun updateLive(text: String) {
-        ensureAttached()
-        live = text
-        render()
-        textView.visibility = View.VISIBLE
+        handler.postDelayed(hideRunnable, 4000)
     }
 
     fun hide() {
+        handler.removeCallbacks(hideRunnable)
         textView.visibility = View.GONE
-        status = ""
-        live = ""
+        textView.text = ""
     }
 }
 
@@ -221,13 +203,12 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
         this.mode = mode
         previewActive = false
         state = State.Recording
-        overlay.showListening()
+        overlay.hide()
 
         val newSession = try {
             provider.createSession { text ->
                 mainHandler.post {
                     if (gen == generation && state != State.Idle) {
-                        overlay.updateLive(text)
                         if (text.isNotEmpty()) {
                             previewActive = true
                             service.setVoiceComposingText(text)
@@ -265,11 +246,6 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
                 newSession.awaitRelease(120_000)
                 stopCapture()
                 if (!newSession.cancelled && gen == generation) {
-                    mainHandler.post {
-                        if (gen == generation && state == State.Recognizing) {
-                            overlay.showRecognizing()
-                        }
-                    }
                     newSession.requestRelease()
                     newSession.finish()
                     resultText = newSession.text.trim()
@@ -284,27 +260,27 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
                 runCatching { newSession.close() }
                 mainHandler.post {
                     if (gen == generation) {
-                        val hadError = error
+                        val hadError = error ?: if (resultText.isEmpty()) newSession.error else null
                         state = State.Idle
                         session = null
-                        overlay.hide()
                         when {
                             hadError != null -> {
                                 clearPreview()
-                                toast(
-                                    service.getString(
-                                        R.string.voice_input_failed,
-                                        hadError.message ?: "error"
-                                    )
+                                val message = hadError.message?.takeIf { it.isNotBlank() }
+                                    ?: hadError.javaClass.simpleName
+                                overlay.showError(
+                                    service.getString(R.string.voice_input_failed, message)
                                 )
                             }
                             resultText.isNotEmpty() -> {
+                                overlay.hide()
                                 previewActive = false
                                 service.commitText(resultText)
                                 service.postFcitxJob { reset() }
                             }
                             else -> {
                                 clearPreview()
+                                overlay.hide()
                                 toast(R.string.voice_input_no_result)
                             }
                         }

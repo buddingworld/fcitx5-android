@@ -273,8 +273,6 @@ class WetypeSession(onPartial: (String) -> Unit) : VoiceSession(onPartial) {
     private var sender: Thread? = null
     @Volatile
     private var polished = ""
-    @Volatile
-    private var error: Throwable? = null
     private var seq = 0
     private var total = 0
     private var t0 = 0L
