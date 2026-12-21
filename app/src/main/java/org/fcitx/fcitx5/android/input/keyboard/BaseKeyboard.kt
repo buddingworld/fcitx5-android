@@ -139,12 +139,14 @@ abstract class BaseKeyboard(
     }
 
     private fun createKeyView(def: KeyDef): KeyView {
-        return when (def.appearance) {
+        return (if (def is SpaceKey) {
+            SpaceKeyView(context, theme, def.appearance as KeyDef.Appearance.Text)
+        } else when (def.appearance) {
             is KeyDef.Appearance.AltText -> AltTextKeyView(context, theme, def.appearance)
             is KeyDef.Appearance.ImageText -> ImageTextKeyView(context, theme, def.appearance)
             is KeyDef.Appearance.Text -> TextKeyView(context, theme, def.appearance)
             is KeyDef.Appearance.Image -> ImageKeyView(context, theme, def.appearance)
-        }.apply {
+        }).apply {
             soundEffect = when (def) {
                 is SpaceKey -> InputFeedbacks.SoundEffect.SpaceBar
                 is MiniSpaceKey -> InputFeedbacks.SoundEffect.SpaceBar
@@ -493,6 +495,10 @@ abstract class BaseKeyboard(
 
     open fun onAttach() {
         // do nothing by default
+    }
+
+    fun setVoiceSpaceIndicator(active: Boolean, level: Int) {
+        spaceKeys.forEach { (it as? SpaceKeyView)?.setVoiceState(active, level) }
     }
 
     open fun onReturnDrawableUpdate(@DrawableRes returnDrawable: Int) {

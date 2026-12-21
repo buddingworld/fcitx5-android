@@ -8,7 +8,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -23,6 +25,8 @@ import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.FloatRange
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.Theme
@@ -274,6 +278,88 @@ open class TextKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) 
             add(mainText, lParams(wrapContent, wrapContent) {
                 centerInParent()
             })
+        }
+    }
+}
+
+private const val VOICE_INDICATOR_LEVELS = 5
+
+@SuppressLint("ViewConstructor")
+private class VoiceIndicatorView(ctx: Context, @ColorInt foregroundColor: Int) : View(ctx) {
+    private val density = resources.displayMetrics.density
+    private val icon: Drawable? = ContextCompat
+        .getDrawable(ctx, R.drawable.ic_baseline_keyboard_voice_24)
+        ?.mutate()
+        ?.also { DrawableCompat.setTint(it, foregroundColor) }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = foregroundColor
+        style = Paint.Style.FILL
+    }
+    private var level = 1
+
+    private fun dp(value: Float) = value * density
+
+    fun setLevel(newLevel: Int) {
+        val clamped = newLevel.coerceIn(0, VOICE_INDICATOR_LEVELS)
+        if (clamped != level) {
+            level = clamped
+            invalidate()
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        setMeasuredDimension(dp(54f).toInt(), dp(22f).toInt())
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val iconSize = dp(16f)
+        val dotRadius = dp(2f)
+        val dotGap = dp(2.4f)
+        val iconGap = dp(5f)
+        val dotPitch = dotRadius * 2f + dotGap
+        val dotsWidth = dotRadius * 2f + (VOICE_INDICATOR_LEVELS - 1) * dotPitch
+        val totalWidth = iconSize + iconGap + dotsWidth
+        val startX = (width - totalWidth) / 2f
+        val centerY = height / 2f
+
+        icon?.let {
+            val top = (centerY - iconSize / 2f).toInt()
+            val left = startX.toInt()
+            it.setBounds(left, top, (left + iconSize).toInt(), (top + iconSize).toInt())
+            it.draw(canvas)
+        }
+
+        var cx = startX + iconSize + iconGap + dotRadius
+        for (i in 0 until VOICE_INDICATOR_LEVELS) {
+            val active = i < level
+            dotPaint.alpha = if (active) 255 else 56
+            val radius = if (active) dotRadius else dotRadius * 0.72f
+            canvas.drawCircle(cx, centerY, radius, dotPaint)
+            cx += dotPitch
+        }
+    }
+}
+
+@SuppressLint("ViewConstructor")
+class SpaceKeyView(ctx: Context, theme: Theme, def: KeyDef.Appearance.Text) :
+    TextKeyView(ctx, theme, def) {
+    private val voiceIndicator = VoiceIndicatorView(ctx, theme.keyTextColor).apply {
+        visibility = View.GONE
+    }
+
+    init {
+        appearanceView.apply {
+            add(voiceIndicator, lParams(wrapContent, wrapContent) {
+                centerInParent()
+            })
+        }
+    }
+
+    fun setVoiceState(active: Boolean, level: Int) {
+        mainText.visibility = if (active) View.GONE else View.VISIBLE
+        voiceIndicator.visibility = if (active) View.VISIBLE else View.GONE
+        if (active) {
+            voiceIndicator.setLevel(level)
         }
     }
 }

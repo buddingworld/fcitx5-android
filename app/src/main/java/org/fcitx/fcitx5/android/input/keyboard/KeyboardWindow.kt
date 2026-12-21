@@ -151,6 +151,12 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         currentKeyboard?.onInputMethodUpdate(ime)
     }
 
+    fun setVoiceSpaceIndicator(active: Boolean, level: Int) {
+        if (::keyboardView.isInitialized) {
+            keyboards.values.forEach { it.setVoiceSpaceIndicator(active, level) }
+        }
+    }
+
     override fun onPunctuationUpdate(mapping: Map<String, String>) {
         currentKeyboard?.onPunctuationUpdate(mapping)
     }

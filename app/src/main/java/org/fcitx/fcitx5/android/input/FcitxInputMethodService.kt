@@ -119,6 +119,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         contentView.addView(view, params)
     }
 
+    fun setVoiceSpaceIndicator(active: Boolean, level: Int) {
+        inputView?.setVoiceSpaceIndicator(active, level)
+    }
+
     private val navbarMgr = NavigationBarManager()
     private val inputDeviceMgr = InputDeviceManager { isVirtualKeyboard ->
         postFcitxJob {

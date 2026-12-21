@@ -325,6 +325,10 @@ class InputView(
         return insets
     }
 
+    fun setVoiceSpaceIndicator(active: Boolean, level: Int) {
+        keyboardWindow.setVoiceSpaceIndicator(active, level)
+    }
+
     /**
      * called when [InputView] is about to show, or restart
      */

@@ -29,6 +29,9 @@ import org.fcitx.fcitx5.android.ui.main.MainActivity
 import splitties.dimensions.dp
 import timber.log.Timber
 import java.io.IOException
+import kotlin.math.log10
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 private class VoiceOverlay(private val service: FcitxInputMethodService) {
     private val textView = TextView(service).apply {
@@ -89,6 +92,9 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
     private var session: VoiceSession? = null
     private var generation = 0
     private var previewActive = false
+
+    @Volatile
+    private var lastVoiceLevel = 1
 
     private var audioRecord: AudioRecord? = null
     private var captureThread: Thread? = null
@@ -204,6 +210,8 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
         previewActive = false
         state = State.Recording
         overlay.hide()
+        lastVoiceLevel = 1
+        service.setVoiceSpaceIndicator(true, 1)
 
         val newSession = try {
             provider.createSession { text ->
@@ -222,6 +230,7 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
             Timber.w(e, "failed to create voice session")
             state = State.Idle
             overlay.hide()
+            service.setVoiceSpaceIndicator(false, 0)
             toast(service.getString(R.string.voice_input_failed, e.message ?: "error"))
             return
         }
@@ -233,6 +242,7 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
             state = State.Idle
             session = null
             overlay.hide()
+            service.setVoiceSpaceIndicator(false, 0)
             runCatching { newSession.close() }
             toast(service.getString(R.string.voice_input_failed, e.message ?: "audio"))
             return
@@ -263,6 +273,7 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
                         val hadError = error ?: if (resultText.isEmpty()) newSession.error else null
                         state = State.Idle
                         session = null
+                        service.setVoiceSpaceIndicator(false, 0)
                         when {
                             hadError != null -> {
                                 clearPreview()
@@ -303,6 +314,7 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
         stopCapture()
         clearPreview()
         overlay.hide()
+        service.setVoiceSpaceIndicator(false, 0)
     }
 
     private fun startCapture(session: VoiceSession) {
@@ -344,11 +356,19 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
 
     private fun captureLoop(record: AudioRecord, session: VoiceSession) {
         val buf = ByteArray(1280)
+        var smoothedLevel = 1f
         try {
             while (captureRunning && !session.cancelled && !session.closed) {
                 val n = record.read(buf, 0, buf.size)
                 if (n > 0) {
                     session.push(buf.copyOf(n))
+                    val rawLevel = computeVoiceLevel(buf, n)
+                    smoothedLevel = if (rawLevel >= smoothedLevel) {
+                        smoothedLevel + (rawLevel - smoothedLevel) * 0.6f
+                    } else {
+                        smoothedLevel + (rawLevel - smoothedLevel) * 0.25f
+                    }
+                    updateVoiceSpaceLevel(smoothedLevel.roundToInt().coerceIn(1, 5))
                 } else if (n < 0) {
                     break
                 }
@@ -363,6 +383,39 @@ class VoiceInputManager(private val service: FcitxInputMethodService) {
             }
             runCatching { record.stop() }
             runCatching { record.release() }
+        }
+    }
+
+    private fun computeVoiceLevel(buf: ByteArray, len: Int): Int {
+        var sum = 0.0
+        var count = 0
+        var i = 0
+        while (i + 1 < len) {
+            val sample = ((buf[i].toInt() and 0xFF) or (buf[i + 1].toInt() shl 8))
+                .toShort().toInt()
+            sum += sample.toDouble() * sample
+            count++
+            i += 2
+        }
+        if (count == 0) return 1
+        val rms = sqrt(sum / count)
+        val db = 20.0 * log10((rms / 32768.0).coerceAtLeast(1e-4))
+        return when {
+            db < -48.0 -> 1
+            db < -40.0 -> 2
+            db < -32.0 -> 3
+            db < -24.0 -> 4
+            else -> 5
+        }
+    }
+
+    private fun updateVoiceSpaceLevel(level: Int) {
+        if (level == lastVoiceLevel) return
+        lastVoiceLevel = level
+        mainHandler.post {
+            if (state == State.Recording) {
+                service.setVoiceSpaceIndicator(true, level)
+            }
         }
     }
 
