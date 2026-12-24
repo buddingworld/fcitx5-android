@@ -1,3 +1,25 @@
+diff --git a/im/pinyin/pinyin.cpp b/im/pinyin/pinyin.cpp
+index 7047c16..8557618 100644
+--- a/im/pinyin/pinyin.cpp
++++ b/im/pinyin/pinyin.cpp
+@@ -790,6 +790,17 @@ void PinyinEngine::updateUI(InputContext *inputContext) {
+             candidates, std::ranges::next(candidates.begin(), middle),
+             candidateCompare);
+ 
++        // Drop duplicate candidates that only differ in pinyin reading.
++        std::unordered_set<std::string> seenCandidateText;
++        candidates.erase(
++            std::remove_if(candidates.begin(), candidates.end(),
++                           [&seenCandidateText](const auto &candidate) {
++                               return !seenCandidateText
++                                            .insert(candidate->text().toString())
++                                            .second;
++                           }),
++            candidates.end());
++
+         // Apply the candidate to candidate generation.
+         for (auto &candidatePtr : candidates) {
+             // Candidate pointer shall still valid here.
 diff --git a/im/pinyin/pinyin.h b/im/pinyin/pinyin.h
 index d96fc1c..8df7cdc 100644
 --- a/im/pinyin/pinyin.h
